@@ -386,13 +386,16 @@ fn main() -> Result<()> {
         return Ok(());
     }
     if op == "check" {
-        for (what, right) in [
-            ("vertices", bench.vertices_right(&bench.data)),
-            ("edges", bench.edges_right(&bench.data)),
-        ] {
-            match right {
-                Ok(right) => println!("check,{what},{}", if right { "right" } else { "WRONG" }),
-                Err(e) => println!("check,{what},FAILED: {}", e.to_string().replace('\n', " ")),
+        // one dataset, or more with a comma between them
+        for data in bench.data.split(',') {
+            for (what, right) in [
+                ("vertices", bench.vertices_right(data)),
+                ("edges", bench.edges_right(data)),
+            ] {
+                match right {
+                    Ok(right) => println!("check,{what},{}", if right { "right" } else { "WRONG" }),
+                    Err(e) => println!("check,{what},FAILED: {}", e.to_string().replace('\n', " ")),
+                }
             }
         }
         return Ok(());

@@ -210,7 +210,9 @@ def report(folder):
             answers = []
             for what in ("vertices", "edges"):
                 kind = "vertex/" if what == "vertices" else "edge/"
-                answer = checks.get((language, dataset, what), "no answer")
+                read = cells[language].get("read_edges")
+                no_answer = read.problem if read and read.problem else "no answer"
+                answer = checks.get((language, dataset, what), no_answer)
                 if not bytes_of[dataset, kind]:
                     answer = "not written"
                 elif answer.startswith("FAILED"):

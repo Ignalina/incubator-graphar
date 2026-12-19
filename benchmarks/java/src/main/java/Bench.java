@@ -47,9 +47,11 @@ import org.apache.graphar.reader.OrderedSourceEdgeReader;
 import org.apache.graphar.reader.VertexCursor;
 import org.apache.graphar.storage.Storage;
 import org.apache.graphar.storage.local.LocalStorage;
+import org.apache.graphar.storage.s3.S3Storage;
 import org.apache.graphar.writer.EdgeRecord;
 import org.apache.graphar.writer.EdgeWriteOptions;
 import org.apache.graphar.writer.GraphWriter;
+import software.amazon.awssdk.services.s3.S3Client;
 
 /** The benchmark of the pure-Java SDK, see ../../../../README.md. */
 public final class Bench {
@@ -127,7 +129,12 @@ public final class Bench {
         this.out = setting("OUT", "/data/java/");
         URI yml = Path.of(setting("GRAPH", "/graph"), "bench.graph.yml").toUri();
         this.info = new LocalFileSystemStringGraphInfoLoader().loadGraphInfo(yml);
-        this.storage = new LocalStorage();
+        this.storage =
+                out.startsWith("s3:")
+                        ? new S3Storage(
+                                S3Client.builder().forcePathStyle(true).build(),
+                                Files.createTempDirectory("s3"))
+                        : new LocalStorage();
         this.src = new long[withTable ? Math.toIntExact(edges) : 0];
         this.dst = new long[src.length];
         long step = vertices / POOL;
@@ -368,8 +375,12 @@ public final class Bench {
     public static void main(String[] args) throws Exception {
         String name = args[0];
         boolean writes = name.equals("write_edges") || name.equals("generate");
-        if (name.equals("write_vertices")) {
-            System.out.println("unsupported,the Java SDK does not write vertices yet");
+        String missing =
+                setting("OUT", "").startsWith("hdfs:")
+                        ? "HDFS"
+                        : name.equals("write_vertices") ? "a writer for vertices" : null;
+        if (missing != null) {
+            System.out.println("unsupported,the Java SDK does not have " + missing);
             return;
         }
         double started = Double.parseDouble(setting("STARTED", "0"));

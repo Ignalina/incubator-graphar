@@ -352,6 +352,7 @@ class Bench {
   std::string Place() {
     return out_ + "run" + std::to_string(next_++) + "/";
   }
+  int64_t places() const { return next_; }
   int64_t vertices() const { return vertices_; }
   int64_t edges() const { return edges_; }
   const std::string& data() const { return data_; }
@@ -404,6 +405,10 @@ class Bench {
   std::vector<Sum> pool_;
   std::atomic<int64_t> next_{0};
 };
+
+static bool remote(const std::string& place) {
+  return place.find("://") != std::string::npos;
+}
 
 // On a folder a write is done when the files are on the disk.
 static void sync_file(const fs::path& path) {
@@ -517,16 +522,19 @@ static int run(const std::string& op) {
     Table table = vertices ? bench.People() : bench.Knows();
     timed = [&bench, vertices, table]() -> Check {
       const std::string place = bench.Place();
-      const bool folder = place.find("://") == std::string::npos;
+      const bool folder = !remote(place);
       if (vertices)
         bench.WriteVertices(place, table);
       else
         bench.WriteEdges(place, table);
-      if (folder) sync_all(place);
-      return [&bench, vertices, place, folder] {
+      // The library cannot read from S3 and HDFS yet (issue 1000), there
+      // run.sh lets another language read what was written.
+      if (!folder) return [] { return true; };
+      sync_all(place);
+      return [&bench, vertices, place] {
         const bool right =
             vertices ? bench.VerticesRight(place) : bench.EdgesRight(place);
-        if (folder) fs::remove_all(place);
+        fs::remove_all(place);
         return right;
       };
     };
@@ -542,6 +550,8 @@ static int run(const std::string& op) {
       if (!measure(items, r, time, timed)) right = false;
     });
   for (auto& t : threads) t.join();
+  if (op.rfind("write", 0) == 0 && remote(bench.out()))
+    std::cout << "read_back," << bench.places() << std::endl;
   std::ifstream status("/proc/self/status");
   for (std::string word; status >> word;)
     if (word == "VmHWM:" && status >> word)
@@ -550,11 +560,15 @@ static int run(const std::string& op) {
 }
 
 int main(int argc, char** argv) {
+  int code = 2;
+  const bool s3 = setting("OUT", "").rfind("s3:", 0) == 0;
   try {
     if (argc < 2) throw std::runtime_error("which operation?");
-    return run(argv[1]);
+    if (s3) ok(graphar::InitializeS3());
+    code = run(argv[1]);
   } catch (const std::exception& e) {
     std::cerr << e.what() << std::endl;
-    return 2;
   }
+  if (s3) ok(graphar::FinalizeS3());
+  return code;
 }

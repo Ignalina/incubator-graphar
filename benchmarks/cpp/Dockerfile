@@ -40,12 +40,18 @@ RUN cmake -G Ninja -S /bench -B /bench/build -DCMAKE_BUILD_TYPE=Release \
     && ninja -C /bench/build install
 
 FROM arrow
-RUN apt-get install -y --no-install-recommends \
+RUN apt-get install -y --no-install-recommends openjdk-11-jre-headless \
         libarrow2200=22.0.0-1 libarrow-dataset2200=22.0.0-1 libarrow-acero2200=22.0.0-1 \
         libarrow-compute2200=22.0.0-1 libparquet2200=22.0.0-1 \
     && rm -rf /var/lib/apt/lists/*
 COPY --from=build /usr/local/lib/libgraphar* /usr/local/lib/
 COPY --from=build /usr/local/bin/bench /usr/local/bin/bench
 RUN ldconfig
+# Arrow reads HDFS through libhdfs, that is Hadoop's client and Java
+COPY --from=apache/hadoop:3.4.3 /opt/hadoop/share/hadoop/common /opt/hadoop/share/hadoop/common
+COPY --from=apache/hadoop:3.4.3 /opt/hadoop/share/hadoop/hdfs /opt/hadoop/share/hadoop/hdfs
+COPY --from=apache/hadoop:3.4.3 /opt/hadoop/lib/native/libhdfs.so* /opt/hadoop/lib/native/
+ENV HADOOP_HOME=/opt/hadoop JAVA_HOME=/usr/lib/jvm/java-11-openjdk-amd64
+RUN find /opt/hadoop/share/hadoop -name '*.jar' | tr '\n' ':' > /opt/hadoop/classpath
 COPY benchmarks/graph /graph
-ENTRYPOINT ["bench"]
+ENTRYPOINT ["sh", "-c", "CLASSPATH=$(cat /opt/hadoop/classpath) exec bench \"$@\"", "bench"]

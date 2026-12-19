@@ -26,11 +26,16 @@ COPY benchmarks/spark /bench
 WORKDIR /bench
 RUN mkdir -p lib \
     && cp /graphar/spark/graphar/target/graphar-commons-*-shaded.jar lib/graphar.jar \
-    && mvn --no-transfer-progress -B -q package
+    && mvn --no-transfer-progress -B -q package \
+    && mvn --no-transfer-progress -B -q dependency:copy -DoutputDirectory=target/s3 \
+        -Dartifact=org.apache.hadoop:hadoop-aws:3.3.4 \
+    && mvn --no-transfer-progress -B -q dependency:copy -DoutputDirectory=target/s3 \
+        -Dartifact=com.amazonaws:aws-java-sdk-bundle:1.12.262
 
 FROM apache/spark:3.5.1-scala2.12-java11-ubuntu
 USER root
 COPY --from=build /bench/target/bench.jar /bench/lib/graphar.jar /bench/
+COPY --from=build /bench/target/s3/*.jar /opt/spark/jars/
 COPY benchmarks/graph /graph
 COPY benchmarks/spark/log4j2.properties /opt/spark/conf/
 ENV HEAP=1g

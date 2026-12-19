@@ -74,14 +74,22 @@ object Bench {
   private def setting(name: String, otherwise: String): String =
     sys.env.getOrElse(name, otherwise)
 
+  /** Hadoop's name for S3 is s3a. */
+  private def place(name: String, otherwise: String): String =
+    setting(name, otherwise).replaceFirst("^s3:", "s3a:")
+
   private val vertices = setting("VERTICES", "10000").toLong
   private val edges = 10 * vertices
-  private val data = setting("DATA", "/data/reference/")
-  private val out = setting("OUT", "/data/spark/")
+  private val data = place("DATA", "/data/reference/")
+  private val out = place("OUT", "/data/spark/")
   private val list = AdjListType.ordered_by_source
   private val next = new AtomicLong()
 
-  private lazy val spark = SparkSession.builder().getOrCreate()
+  private lazy val spark = SparkSession
+    .builder()
+    .config("spark.hadoop.fs.s3a.endpoint", setting("AWS_ENDPOINT_URL", ""))
+    .config("spark.hadoop.fs.s3a.path.style.access", "true")
+    .getOrCreate()
   private lazy val graph = "file://" + setting("GRAPH", "/graph")
   private lazy val person =
     VertexInfo.loadVertexInfo(s"$graph/person.vertex.yml", spark)
