@@ -113,8 +113,9 @@ the language are the same for all stores. `rclone` puts the files there.
   that is part of the time. The other libraries do it themselves.
 - Rust has one call for the CSR. For C++ and Java the benchmark puts it together
   from what the readers give.
-- C++, Java and Rust read with one thread for each reader of `--readers`, if the library
-  does not start more itself. Spark uses all cores it gets.
+- Some libraries use more cores by themselves: Spark all it gets, Rust a thread for
+  each core when it builds the CSR. `--cpus 0` gives every language one core and shows
+  the difference.
 - The input of a write is in memory in the form the library takes: Arrow for C++
   and Rust, an iterator of records for Java, a cached RDD for Spark.
 - Spark is made for many machines. On one machine and a small graph most of the time
