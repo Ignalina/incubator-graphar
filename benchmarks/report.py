@@ -159,12 +159,15 @@ def report(folder):
         cells[language] = {o: Cell(r, warmup) for o, r in rows.items()}
 
     store = STORES[setting["store"]]
+    cores = f"cores {setting['cpus']}"
+    if setting["store"] != "disk":
+        cores += f" (the store has {setting['store_cpus']})"
     known = {x: KNOWN.get((x, setting["store"])) for x in languages}
     print(f"### {store}, scale factor {setting['sf']}\n")
     print(
         f"{vertices} vertices, {10 * vertices} edges. {setting['repeats']} repeats of"
         f" {setting['seconds']} s after {warmup} s of warm-up, {setting['readers']}"
-        f" reader(s), cores {setting['cpus']}, {setting['memory']} MiB of memory.\n"
+        f" reader(s), {cores}, {setting['memory']} MiB of memory.\n"
     )
     print("| | " + " | ".join(LANGUAGES[x] for x in languages) + " |")
     print("|---|" + "---:|" * len(languages))

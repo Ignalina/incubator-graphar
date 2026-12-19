@@ -121,7 +121,7 @@ start_store() {
 }
 
 stop_store() {
-  $CONTAINER rm -f graphar-bench-store > /dev/null 2>&1 || true
+  $CONTAINER rm -fv graphar-bench-store > /dev/null 2>&1 || true
   $CONTAINER network rm graphar-bench > /dev/null 2>&1 || true
 }
 trap stop_store EXIT

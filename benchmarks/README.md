@@ -21,7 +21,7 @@
 
 One graph, the same operations and the same rules for every language: C++, the
 Java SDK, Spark and Rust. Every language is built and run in its own container,
-so the only thing the machine needs is Docker.
+so the machine needs only Docker, bash and Python 3.
 
 ```bash
 ./run.sh                                  # scale factor 0.01, on the local disk
