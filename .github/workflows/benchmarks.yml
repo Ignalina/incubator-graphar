@@ -85,6 +85,14 @@ jobs:
           benchmarks/run.sh --build no --languages rust --operations csr --sf 1 \
             --memory 100 --repeats 1 --results memory || true
           grep 'out of memory' benchmarks/memory/table.md
+      - name: Save the images of the stores
+        run: docker save rustfs/rustfs:1.1.0 apache/hadoop:3.4.3 rclone/rclone:1.76.1 | zstd -T0 -3 -o stores.tar.zst
+      - uses: actions/upload-artifact@v4
+        with:
+          name: image-stores
+          path: stores.tar.zst
+          compression-level: 0
+          retention-days: 2
       - name: Tables
         if: always()
         run: cat benchmarks/results/table.md >> "$GITHUB_STEP_SUMMARY"
