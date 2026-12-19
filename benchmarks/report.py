@@ -143,7 +143,9 @@ def sizes(folder):
 
 
 def report(folder):
-    setting = dict(csv.reader((folder / "settings.csv").open()))
+    setting = dict(
+        x.split(",", 1) for x in (folder / "settings.csv").read_text().split()
+    )
     vertices, warmup = int(setting["vertices"]), int(setting["warmup"])
     bytes_of, checks, cells = sizes(folder), {}, {}
     languages = [name for name in LANGUAGES if (folder / f"{name}.csv").exists()]

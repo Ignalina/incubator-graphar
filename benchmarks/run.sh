@@ -154,8 +154,8 @@ for where in $store; do
   start_store
   printf '%s\n' "store,$where" "sf,$sf" "vertices,$vertices" "warmup,$warmup" \
     "seconds,$seconds" "repeats,$repeats" "readers,$readers" "memory,$memory" \
-    "cpus,$cpus" "store_cpus,$store_cpus" "machine,$(nproc) cores" \
-    "load,$(cut -d' ' -f1 /proc/loadavg)" > "$out/settings.csv"
+    "cpus,$cpus" "store_cpus,$store_cpus" "load,$(cut -d' ' -f1 /proc/loadavg)" \
+    > "$out/settings.csv"
 
   echo "== $where: every language writes the graph, and reads what all wrote"
   base=/data memory=0 bench cpp generate none reference > /dev/null # no limit

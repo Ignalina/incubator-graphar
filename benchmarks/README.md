@@ -74,7 +74,7 @@ very many edges and most have few. `graph/` has the GraphAr files: Parquet,
 | read all edges | source, destination and `since` of every edge |
 | build CSR | the offsets and the destinations of the whole graph, in memory |
 | neighbors | the neighbors of 100 chosen vertices, from few edges to very many |
-| count | the number of vertices and edges |
+| count | the number of vertices and edges, 100 times in one run |
 
 All read the same files, written by the C++ library. When a library does not have
 an operation the table says "not supported".
@@ -119,5 +119,9 @@ the language are the same for all stores. `rclone` puts the files there.
   and Rust, an iterator of records for Java, a cached RDD for Spark.
 - Spark is made for many machines. On one machine and a small graph most of the time
   is the start of its jobs.
+- MB/s is the size of the files. A library that writes smaller files for the same
+  graph gets a lower MB/s, so compare writes by vertices and edges.
+- A small graph is many small files with few rows. There the time of a write is mostly
+  `fsync`, or the store.
 - A JVM gets 3/4 of the memory as heap. It is still getting faster in the first seconds, so
   give it a longer `--warmup` for numbers you want to show.

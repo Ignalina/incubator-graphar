@@ -341,13 +341,20 @@ class Bench {
     };
   }
 
+  // One count is too short for the clock, so a run is 100 of them.
   Check Count() const {
+    bool right = true;
+    for (int64_t i = 0; i < kBatch; i++)
+      right &= CountOnce();
+    return [right] { return right; };
+  }
+  bool CountOnce() const {
     const int64_t v = get(graphar::util::GetVertexNum(data_, person_));
     const int64_t size = knows_->GetSrcChunkSize();
     int64_t e = 0;
     for (int64_t part = 0; part * size < v; part++)
       e += get(graphar::util::GetEdgeNum(data_, knows_, kList, part));
-    return [this, v, e] { return v == vertices_ && e == edges_; };
+    return v == vertices_ && e == edges_;
   }
 
   bool VerticesRight(const std::string& base) const {
@@ -522,7 +529,7 @@ static int run(const std::string& op) {
     items = kBatch;
     timed = [&bench] { return bench.Neighbors(); };
   } else if (op == "count") {
-    items = 1;
+    items = kBatch;
     timed = [&bench] { return bench.Count(); };
   } else if (op == "write_vertices" || op == "write_edges") {
     const bool vertices = op == "write_vertices";

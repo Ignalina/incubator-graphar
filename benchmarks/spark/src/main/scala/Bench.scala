@@ -165,10 +165,14 @@ object Bench {
     sumOf(table, term(columns: _*)) == ((vertices, vertexSum))
   }
 
+  /** One count is too short for the clock, so a run is 100 of them. */
   private def countAll(): Check = {
-    val v = new VertexReader(data, person, spark).readVerticesNumber()
-    val e = new EdgeReader(data, knows, list, spark).readEdgesNumber()
-    () => v == vertices && e == edges
+    val right = (1 to 100).forall { _ =>
+      val v = new VertexReader(data, person, spark).readVerticesNumber()
+      val e = new EdgeReader(data, knows, list, spark).readEdgesNumber()
+      v == vertices && e == edges
+    }
+    () => right
   }
 
   private def write(
@@ -277,7 +281,7 @@ object Bench {
         val rows = knowsRows()
         (edges, () => write(writeEdges(_, rows), edgesRight, rows))
       case "read_edges" => (edges, () => same(edgesRight(data)))
-      case "count"      => (1L, () => countAll())
+      case "count"      => (100L, () => countAll())
     }
     edgeSum + vertexSum // before the time starts
     val time = setting("SECONDS_TOTAL", "12").toLong * 1000000

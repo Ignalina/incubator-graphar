@@ -277,11 +277,17 @@ public final class Bench {
         };
     }
 
+    /** One count is too short for the clock, so a run is 100 of them. */
     private Check count() throws IOException {
-        GraphReader graph = graph(data);
-        long v = graph.vertex("person").vertexCount();
-        long e = graph.edge("person", "knows", "person").edgeCount();
-        return () -> v == vertices && e == edges;
+        long v = 0;
+        long e = 0;
+        for (int i = 0; i < BATCH; i++) {
+            GraphReader graph = graph(data);
+            v += graph.vertex("person").vertexCount();
+            e += graph.edge("person", "knows", "person").edgeCount();
+        }
+        boolean right = v == BATCH * vertices && e == BATCH * edges;
+        return () -> right;
     }
 
     private Check write() throws IOException {
@@ -415,7 +421,7 @@ public final class Bench {
                 break;
             case "count":
                 op = bench::count;
-                items = 1;
+                items = BATCH;
                 break;
             default:
                 throw new IllegalArgumentException("no operation " + name);

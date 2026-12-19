@@ -280,16 +280,24 @@ impl Bench {
         }))
     }
 
+    /// One count is too short for the clock, so a run is 100 of them.
     fn count(&self) -> Result<Check<'_>> {
+        let mut right = true;
+        for _ in 0..BATCH {
+            right &= self.count_once()?;
+        }
+        Ok(Box::new(move || Ok(right)))
+    }
+
+    fn count_once(&self) -> Result<bool> {
         let vertices = VertexReader::open(self.vertex_info.clone(), location(&self.data)?)?;
         let edges = self.edges(&self.data)?;
         let mut total = 0;
         for part in 0..edges.vertex_chunk_count(&LIST) {
             total += edges.edge_count(&LIST, part)?.unwrap_or(0);
         }
-        let right = (vertices.vertex_count() as i64, total as i64)
-            == (self.graph.vertices, self.expected.edges);
-        Ok(Box::new(move || Ok(right)))
+        Ok((vertices.vertex_count() as i64, total as i64)
+            == (self.graph.vertices, self.expected.edges))
     }
 
     /// A new place for one written dataset.
@@ -406,7 +414,7 @@ fn main() -> Result<()> {
         "write_edges" => (bench.graph.edges, Some(bench.graph.knows()?)),
         "read_edges" | "csr" => (bench.graph.edges, None),
         "neighbors" => (BATCH, None),
-        "count" => (1, None),
+        "count" => (BATCH, None),
         _ => return Err(format!("no operation {op}").into()),
     };
     let run = || -> Result<Check> {
