@@ -61,8 +61,26 @@ jobs:
           compression-level: 0
           retention-days: 2
 
+  stores:
+    name: Images of the stores
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      IMAGES: rustfs/rustfs:1.1.0 apache/hadoop:3.4.3 rclone/rclone:1.76.1
+    steps:
+      - name: Save
+        run: |
+          for image in $IMAGES; do docker pull -q "$image"; done
+          docker save $IMAGES | zstd -T0 -3 -o stores.tar.zst
+      - uses: actions/upload-artifact@v4
+        with:
+          name: image-stores
+          path: stores.tar.zst
+          compression-level: 0
+          retention-days: 2
+
   run:
-    needs: image
+    needs: [image, stores]
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -74,7 +92,7 @@ jobs:
           pattern: image-*
           merge-multiple: true
       - name: Load the images
-        run: for image in *.tar.zst; do zstd -dc "$image" | docker load; done
+        run: for image in cpp java spark rust; do zstd -dc "$image.tar.zst" | docker load; done
       - name: Run
         env:
           SETTINGS: ${{ inputs.settings || '--store all --sf 0.01 --seconds 2 --warmup 1 --repeats 1' }}
@@ -85,14 +103,6 @@ jobs:
           benchmarks/run.sh --build no --languages rust --operations csr --sf 1 \
             --memory 100 --repeats 1 --results memory || true
           grep 'out of memory' benchmarks/memory/table.md
-      - name: Save the images of the stores
-        run: docker save rustfs/rustfs:1.1.0 apache/hadoop:3.4.3 rclone/rclone:1.76.1 | zstd -T0 -3 -o stores.tar.zst
-      - uses: actions/upload-artifact@v4
-        with:
-          name: image-stores
-          path: stores.tar.zst
-          compression-level: 0
-          retention-days: 2
       - name: Tables
         if: always()
         run: cat benchmarks/results/table.md >> "$GITHUB_STEP_SUMMARY"
