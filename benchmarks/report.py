@@ -149,8 +149,9 @@ def report(folder):
     languages = [name for name in LANGUAGES if (folder / f"{name}.csv").exists()]
     for language in languages:
         rows = defaultdict(list)
-        for row in csv.reader((folder / f"{language}.csv").open(), quotechar=None,
-                              quoting=csv.QUOTE_NONE):
+        for row in csv.reader(
+            (folder / f"{language}.csv").open(), quotechar=None, quoting=csv.QUOTE_NONE
+        ):
             if row[0] == "check":
                 checks[language, row[1], row[2]] = ",".join(row[3:])
             else:
@@ -203,8 +204,12 @@ def report(folder):
             if not cell.problem:
                 middle = median(cell.rates)
                 spread = (max(cell.rates) - min(cell.rates)) / middle * 100
-                speed = [number(middle / divisor), number(min(cell.windows) / divisor),
-                         f"{spread:.0f} %", ""]
+                speed = [
+                    number(middle / divisor),
+                    number(min(cell.windows) / divisor),
+                    f"{spread:.0f} %",
+                    "",
+                ]
                 if kinds:
                     of = f"by-{language}" if "write" in operation else "reference"
                     items = vertices if "vertices" in operation else 10 * vertices
@@ -243,10 +248,15 @@ def report(folder):
         print(f"\n{LANGUAGES[language]}, {of[0]}{more}")
     print("\n</details>\n")
 
-    fails = [x for x in languages if x in failures or any(
-        c.problem and c.problem != "not supported" for c in cells[x].values())]
+    fails = [
+        x
+        for x in languages
+        if x in failures
+        or any(c.problem and c.problem != "not supported" for c in cells[x].values())
+    ]
     wrong = "WRONG" in checks.values() or any(
-        c.wrong for of in cells.values() for c in of.values())
+        c.wrong for of in cells.values() for c in of.values()
+    )
     return wrong or any(not known[x] for x in fails)
 
 

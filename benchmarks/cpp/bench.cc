@@ -58,10 +58,12 @@ static const int64_t kPool = 1000;
 static const int64_t kBatch = 100;
 
 static void ok(const graphar::Status& s) {
-  if (!s.ok()) throw std::runtime_error(s.message());
+  if (!s.ok())
+    throw std::runtime_error(s.message());
 }
 static void ok(const arrow::Status& s) {
-  if (!s.ok()) throw std::runtime_error(s.ToString());
+  if (!s.ok())
+    throw std::runtime_error(s.ToString());
 }
 template <typename T>
 static T get(graphar::Result<T> r) {
@@ -103,7 +105,8 @@ static uint64_t csr_term(uint64_t src, uint64_t dst) {
 static uint64_t vertex_term(uint64_t v, uint64_t id, int32_t age,
                             std::string_view name) {
   uint32_t hash = 0;
-  for (char c : name) hash = hash * 31 + static_cast<uint32_t>(c);
+  for (char c : name)
+    hash = hash * 31 + static_cast<uint32_t>(c);
   return (v + 1) * (id + static_cast<uint64_t>(age) * kMul +
                     static_cast<uint64_t>(static_cast<int32_t>(hash)));
 }
@@ -193,10 +196,12 @@ class Bench {
     const int64_t *src = Values(knows, 0), *dst = Values(knows, 1),
                   *since = Values(knows, 2);
     std::vector<int64_t> count(parts);
-    for (int64_t i = 0; i < knows->num_rows(); i++) count[src[i] / size]++;
+    for (int64_t i = 0; i < knows->num_rows(); i++)
+      count[src[i] / size]++;
     std::vector<std::array<std::vector<int64_t>, 3>> part(parts);
     for (int64_t p = 0; p < parts; p++)
-      for (auto& column : part[p]) column.reserve(count[p]);
+      for (auto& column : part[p])
+        column.reserve(count[p]);
     for (int64_t i = 0; i < knows->num_rows(); i++) {
       auto& to = part[src[i] / size];
       to[0].push_back(src[i]);
@@ -237,7 +242,8 @@ class Bench {
     Sum sum{0, 0};
     do {
       auto t = get(get(reader->GetChunk())->CombineChunks());
-      const int64_t *v = Values(t, "_graphArVertexIndex"), *id = Values(t, "id");
+      const int64_t *v = Values(t, "_graphArVertexIndex"),
+                    *id = Values(t, "id");
       auto ages = std::static_pointer_cast<arrow::Int32Array>(
           t->GetColumnByName("age")->chunk(0));
       auto names = t->GetColumnByName("name")->chunk(0);
@@ -266,8 +272,8 @@ class Bench {
       auto chunk =
           std::static_pointer_cast<arrow::Int64Array>(get(offset->GetChunk()));
       const int64_t before = offsets->back();
-      const int64_t rows = std::min<int64_t>(
-          chunk->length() - 1, vertices_ - (offsets->size() - 1));
+      const int64_t rows = std::min<int64_t>(chunk->length() - 1,
+                                             vertices_ - (offsets->size() - 1));
       for (int64_t i = 1; i <= rows; i++)
         offsets->push_back(before + chunk->Value(i));
     } while (Next(offset.get()));
@@ -326,8 +332,10 @@ class Bench {
     return [this, first, found] {
       for (int64_t i = 0; i < kBatch; i++) {
         Sum sum{(*found)[i].size(), 0};
-        for (int64_t dst : (*found)[i]) sum.second += dst;
-        if (sum != pool_[first + i]) return false;
+        for (int64_t dst : (*found)[i])
+          sum.second += dst;
+        if (sum != pool_[first + i])
+          return false;
       }
       return true;
     };
@@ -349,9 +357,7 @@ class Bench {
     return ReadEdges(base) == Sum{edges_, edge_sum_};
   }
 
-  std::string Place() {
-    return out_ + "run" + std::to_string(next_++) + "/";
-  }
+  std::string Place() { return out_ + "run" + std::to_string(next_++) + "/"; }
   int64_t places() const { return next_; }
   int64_t vertices() const { return vertices_; }
   int64_t edges() const { return edges_; }
@@ -369,7 +375,8 @@ class Bench {
   template <typename Reader>
   static bool Next(Reader* reader) {
     auto status = reader->next_chunk();
-    if (status.IsIndexError()) return false;  // the last chunk was read
+    if (status.IsIndexError())
+      return false;  // the last chunk was read
     ok(status);
     return true;
   }
@@ -445,7 +452,8 @@ static bool measure(int64_t items, int reader, int64_t time,
       stop();
       right = check();
     } catch (const std::exception& e) {
-      if (took == 0) stop();
+      if (took == 0)
+        stop();
       right = false;
       std::string what = e.what();
       std::replace(what.begin(), what.end(), '\n', ' ');
@@ -529,7 +537,8 @@ static int run(const std::string& op) {
         bench.WriteEdges(place, table);
       // The library cannot read from S3 and HDFS yet (issue 1000), there
       // run.sh lets another language read what was written.
-      if (!folder) return [] { return true; };
+      if (!folder)
+        return [] { return true; };
       sync_all(place);
       return [&bench, vertices, place] {
         const bool right =
@@ -547,9 +556,11 @@ static int run(const std::string& op) {
   std::atomic<bool> right{true};
   for (int r = 0; r < std::stoi(setting("READERS", "1")); r++)
     threads.emplace_back([&, r] {
-      if (!measure(items, r, time, timed)) right = false;
+      if (!measure(items, r, time, timed))
+        right = false;
     });
-  for (auto& t : threads) t.join();
+  for (auto& t : threads)
+    t.join();
   if (op.rfind("write", 0) == 0 && remote(bench.out()))
     std::cout << "read_back," << bench.places() << std::endl;
   std::ifstream status("/proc/self/status");
@@ -563,12 +574,13 @@ int main(int argc, char** argv) {
   int code = 2;
   const bool s3 = setting("OUT", "").rfind("s3:", 0) == 0;
   try {
-    if (argc < 2) throw std::runtime_error("which operation?");
-    if (s3) ok(graphar::InitializeS3());
+    if (argc < 2)
+      throw std::runtime_error("which operation?");
+    if (s3)
+      ok(graphar::InitializeS3());
     code = run(argv[1]);
-  } catch (const std::exception& e) {
-    std::cerr << e.what() << std::endl;
-  }
-  if (s3) ok(graphar::FinalizeS3());
+  } catch (const std::exception& e) { std::cerr << e.what() << std::endl; }
+  if (s3)
+    ok(graphar::FinalizeS3());
   return code;
 }

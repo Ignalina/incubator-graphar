@@ -384,8 +384,7 @@ public final class Bench {
             return;
         }
         double started = Double.parseDouble(setting("STARTED", "0"));
-        System.out.println(
-                "startup," + (long) (Instant.now().toEpochMilli() - started * 1000));
+        System.out.println("startup," + (long) (Instant.now().toEpochMilli() - started * 1000));
         Bench bench = new Bench(Long.parseLong(setting("VERTICES", "10000")), writes);
         Operation op;
         long items = bench.edges;
