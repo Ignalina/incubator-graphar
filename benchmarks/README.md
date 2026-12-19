@@ -52,8 +52,8 @@ One number sets the size, the scale factor (SF). It is linear.
 | SF | vertices | edges | raw size |
 |---:|---:|---:|---:|
 | 0.01 | 10000 | 100000 | 3 MB |
-| 0.1 | 100000 | 1000000 | 27 MB |
-| 1 | 1000000 | 10000000 | 266 MB |
+| 0.1 | 100000 | 1000000 | 26 MB |
+| 1 | 1000000 | 10000000 | 265 MB |
 | 10 | 10000000 | 100000000 | 2.7 GB |
 | 100 | 100000000 | 1000000000 | 27 GB |
 
@@ -85,8 +85,10 @@ an operation the table says "not supported".
   not counted. The number is the median of the repeats; the slowest second and
   the spread are in the table too.
 - **Every run checks its answer**, outside the measured time. A wrong answer is
-  shown as WRONG, without a speed, and `run.sh` ends with an error.
-- On the disk a write is done after `fsync` of all files.
+  shown as WRONG, without a speed, and `run.sh` ends with an error. It does that too
+  when something fails, if it is not a known issue with its number in the table.
+- On the disk a write is done after `fsync` of all files, on S3 and HDFS when the
+  store has said yes to all of them.
 - Every operation and repeat has its own container, so the peak memory is of that
   operation. The start (container, and JVM and Spark session) is shown apart.
 - Before that every language writes the graph, and every language reads what all

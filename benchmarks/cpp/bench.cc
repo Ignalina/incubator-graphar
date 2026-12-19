@@ -483,18 +483,18 @@ static int run(const std::string& op) {
   }
   if (op == "check") {
     for (bool vertices : {true, false}) {
-      std::cout << "check," << (vertices ? "vertices," : "edges,");
+      std::string answer;
       try {
-        std::cout << ((vertices ? bench.VerticesRight(bench.data())
-                                : bench.EdgesRight(bench.data()))
-                          ? "right"
-                          : "WRONG");
+        answer = (vertices ? bench.VerticesRight(bench.data())
+                           : bench.EdgesRight(bench.data()))
+                     ? "right"
+                     : "WRONG";
       } catch (const std::exception& e) {
-        std::string what = e.what();
-        std::replace(what.begin(), what.end(), '\n', ' ');
-        std::cout << "FAILED: " << what;
+        answer = std::string("FAILED: ") + e.what();
+        std::replace(answer.begin(), answer.end(), '\n', ' ');
       }
-      std::cout << std::endl;
+      std::cout << "check," << (vertices ? "vertices," : "edges,") << answer
+                << std::endl;
     }
     return 0;
   }

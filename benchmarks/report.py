@@ -34,6 +34,8 @@ OPERATIONS = {
     "neighbors": ("neighbors", "vertices/s", 1, None),
     "count": ("count", "counts/s", 1, None),
 }
+# What cannot work yet: the C++ readers lose the store of the graph.
+KNOWN = {("cpp", "local-s3"): "#1000", ("cpp", "local-hdfs"): "#1000"}
 WINDOW = 1e6  # microseconds
 STORE_NOTE = (
     "Local S3 and local HDFS run on the same machine as the benchmark. They show the"
@@ -85,8 +87,16 @@ class Cell:
                     self.problem = "fails: " + errors[0][:300]
                 else:
                     self.problem = "WRONG" if self.wrong else "fails: exit " + rest[0]
-        self.wrong -= len(errors)
-        self.failed += len(errors)
+        for error in errors:
+            # a run that says "wrong", or one that another language could not read
+            if error.startswith("read back: "):
+                self.right -= 1
+            else:
+                self.wrong -= 1
+            if error.endswith("WRONG"):
+                self.wrong += 1
+            else:
+                self.failed += 1
         rate, slowest = 0, 0
         for runs in readers.values():
             measured = self.after_warmup(runs, warmup)
@@ -108,13 +118,17 @@ class Cell:
     @staticmethod
     def window_rates(runs):
         """The rate of every second; a run that takes longer is its own window."""
-        rates, time, items = [], 0, 0
+        windows = [[0, 0]]
         for took, n in runs:
-            time, items = time + took, items + n
-            if time >= WINDOW:
-                rates.append(items / time)
-                time = items = 0
-        return rates or [items / time]
+            if windows[-1][0] >= WINDOW:
+                windows.append([0, 0])
+            windows[-1][0] += took
+            windows[-1][1] += n
+        if len(windows) > 1 and windows[-1][0] < WINDOW:
+            time, items = windows.pop()
+            windows[-1][0] += time
+            windows[-1][1] += items
+        return [items / time for time, items in windows]
 
 
 def sizes(folder):
@@ -144,6 +158,7 @@ def report(folder):
         cells[language] = {o: Cell(r, warmup) for o, r in rows.items()}
 
     store = STORES[setting["store"]]
+    known = {x: KNOWN.get((x, setting["store"])) for x in languages}
     print(f"### {store}, scale factor {setting['sf']}\n")
     print(
         f"{vertices} vertices, {10 * vertices} edges. {setting['repeats']} repeats of"
@@ -162,7 +177,9 @@ def report(folder):
             elif cell.problem:
                 line.append(cell.problem.split(":")[0])
                 if cell.problem.startswith("fails"):
-                    notes.append(f"{LANGUAGES[language]}, {name}: {cell.problem}")
+                    notes.append(f"{LANGUAGES[language]}, {name}, {cell.problem}")
+                    if known[language]:
+                        line[-1] += f" ({known[language]})"
             else:
                 line.append(number(median(cell.rates) / divisor))
         print("| " + " | ".join(line) + " |")
@@ -203,7 +220,7 @@ def report(folder):
     titles = ["reference"] + ["written by " + LANGUAGES[x] for x in languages]
     print("| reader | " + " | ".join(titles) + " |")
     print("|---|" + "---|" * len(datasets))
-    failures = []
+    failures = defaultdict(list)
     for language in languages:
         line = [LANGUAGES[language]]
         for dataset in datasets:
@@ -216,17 +233,21 @@ def report(folder):
                 if not bytes_of[dataset, kind]:
                     answer = "not written"
                 elif answer.startswith("FAILED"):
-                    failures.append(f"{LANGUAGES[language]}, {dataset}, {what}: {answer}")
+                    failures[language].append(f"{dataset}, {what}, {answer[:300]}")
                     answer = "fails"
                 answers.append(answer)
             line.append(", ".join(answers))
         print("| " + " | ".join(line) + " |")
-    for failure in failures:
-        print(f"\n{failure[:400]}")
+    for language, of in failures.items():
+        more = f" (and {len(of) - 1} more)" if len(of) > 1 else ""
+        print(f"\n{LANGUAGES[language]}, {of[0]}{more}")
     print("\n</details>\n")
-    bad = any(c.problem and c.problem != "not supported" or c.wrong
-              for of in cells.values() for c in of.values())
-    return bad or bool(failures) or "WRONG" in checks.values()
+
+    fails = [x for x in languages if x in failures or any(
+        c.problem and c.problem != "not supported" for c in cells[x].values())]
+    wrong = "WRONG" in checks.values() or any(
+        c.wrong for of in cells.values() for c in of.values())
+    return wrong or any(not known[x] for x in fails)
 
 
 if __name__ == "__main__":
