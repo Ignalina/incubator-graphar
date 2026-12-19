@@ -28,7 +28,7 @@ on:
     inputs:
       settings:
         description: 'Settings of benchmarks/run.sh'
-        default: '--sf 0.01 --seconds 2 --warmup 1 --repeats 1'
+        default: '--store all --sf 0.01 --seconds 2 --warmup 1 --repeats 1'
 
 permissions:
   contents: read
@@ -77,7 +77,7 @@ jobs:
         run: for image in *.tar.zst; do zstd -dc "$image" | docker load; done
       - name: Run
         env:
-          SETTINGS: ${{ inputs.settings || '--sf 0.01 --seconds 2 --warmup 1 --repeats 1' }}
+          SETTINGS: ${{ inputs.settings || '--store all --sf 0.01 --seconds 2 --warmup 1 --repeats 1' }}
         # shellcheck disable=SC2086
         run: benchmarks/run.sh --build no $SETTINGS
       - name: Too little memory is seen
