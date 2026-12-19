@@ -158,7 +158,7 @@ for where in $store; do
     "load,$(cut -d' ' -f1 /proc/loadavg)" > "$out/settings.csv"
 
   echo "== $where: every language writes the graph, and reads what all wrote"
-  base=/data bench cpp generate none reference
+  base=/data memory=0 bench cpp generate none reference > /dev/null # no limit
   [ "$where" = disk ] || rclone copy /data/reference store:bench/reference
   for language in $languages; do
     bench "$language" generate none "by-$language" \
