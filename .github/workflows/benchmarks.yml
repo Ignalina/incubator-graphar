@@ -79,6 +79,26 @@ jobs:
           compression-level: 0
           retention-days: 2
 
+  before:
+    name: Image rust with graphar 0.8.0
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 95b008a8fe58778c8af5c01cfb8522f1591af0fc
+          persist-credentials: false
+      - name: Build
+        run: docker build -f benchmarks/rust/Dockerfile -t graphar-bench-rust080 .
+      - name: Save
+        run: docker save graphar-bench-rust080 | zstd -T0 -3 -o rust080.tar.zst
+      - uses: actions/upload-artifact@v4
+        with:
+          name: before-rust080
+          path: rust080.tar.zst
+          compression-level: 0
+          retention-days: 2
+
   run:
     needs: [image, stores]
     runs-on: ubuntu-24.04
