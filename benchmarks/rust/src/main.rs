@@ -19,7 +19,7 @@
 
 use std::error::Error;
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
 use std::time::Instant;
@@ -28,7 +28,7 @@ use arrow_array::cast::AsArray;
 use arrow_array::types::{Int32Type, Int64Type};
 use arrow_array::{ArrayRef, Int32Array, Int64Array, RecordBatch, StringArray};
 use graphar::{
-    AdjListType, EdgeInfo, EdgeReader, EdgeWriter, VertexInfo, VertexReader, VertexWriter,
+    AdjListType, EdgeInfo, EdgeReader, EdgeWriter, Location, VertexInfo, VertexReader, VertexWriter,
 };
 
 type Result<T> = std::result::Result<T, Box<dyn Error + Send + Sync>>;
@@ -174,8 +174,9 @@ struct Bench {
     expected: Expected,
     vertex_info: VertexInfo,
     edge_info: EdgeInfo,
-    data: String,
-    out: String,
+    /// One location for a graph: its clones share their threads.
+    data: Location,
+    out: Location,
     next: AtomicU64,
 }
 
@@ -183,32 +184,30 @@ struct Bench {
 type Check<'a> = Box<dyn FnOnce() -> Result<bool> + 'a>;
 
 impl Bench {
-    fn edges(&self, base: &str) -> Result<EdgeReader> {
+    fn edges(&self, base: &Location) -> Result<EdgeReader> {
         Ok(EdgeReader::open(
             self.edge_info.clone(),
-            location(base)?,
+            base.clone(),
             &LIST,
         )?)
     }
 
-    fn read_edges(&self, base: &str) -> Result<(i64, i64)> {
+    fn read_edges(&self, base: &Location) -> Result<(i64, i64)> {
         let reader = self.edges(base)?;
         let (mut count, mut sum) = (0, 0i64);
-        for part in 0..reader.vertex_chunk_count(&LIST) {
-            for batch in reader.select(&LIST, part, &["since"], None)? {
-                let [src, dst, since] =
-                    [0, 1, 2].map(|c| batch.column(c).as_primitive::<Int64Type>().values());
-                for ((&s, &d), &e) in src.iter().zip(dst).zip(since) {
-                    sum = sum.wrapping_add(edge_term(s, d, e));
-                }
-                count += batch.num_rows() as i64;
+        for batch in reader.select_all(&LIST, &["since"], None)? {
+            let [src, dst, since] =
+                [0, 1, 2].map(|c| batch.column(c).as_primitive::<Int64Type>().values());
+            for ((&s, &d), &e) in src.iter().zip(dst).zip(since) {
+                sum = sum.wrapping_add(edge_term(s, d, e));
             }
+            count += batch.num_rows() as i64;
         }
         Ok((count, sum))
     }
 
-    fn vertex_sum(&self, base: &str) -> Result<(i64, i64)> {
-        let reader = VertexReader::open(self.vertex_info.clone(), location(base)?)?;
+    fn vertex_sum(&self, base: &Location) -> Result<(i64, i64)> {
+        let reader = VertexReader::open(self.vertex_info.clone(), base.clone())?;
         let (mut count, mut sum) = (0, 0i64);
         for batch in reader.select(&["id", "age", "name"], None)? {
             let index = batch.column(0).as_primitive::<Int64Type>();
@@ -224,21 +223,21 @@ impl Bench {
         Ok((count, sum))
     }
 
-    fn vertices_right(&self, base: &str) -> Result<bool> {
+    fn vertices_right(&self, base: &Location) -> Result<bool> {
         Ok(self.vertex_sum(base)? == (self.graph.vertices, self.expected.vertex_sum))
     }
 
-    fn edges_right(&self, base: &str) -> Result<bool> {
+    fn edges_right(&self, base: &Location) -> Result<bool> {
         Ok(self.read_edges(base)? == (self.expected.edges, self.expected.edge_sum))
     }
 
-    fn write_vertices(&self, base: &str, people: &RecordBatch) -> Result<()> {
-        VertexWriter::new(self.vertex_info.clone(), location(base)?).write_table(people)?;
+    fn write_vertices(&self, base: &Location, people: &RecordBatch) -> Result<()> {
+        VertexWriter::new(self.vertex_info.clone(), base.clone()).write_table(people)?;
         Ok(())
     }
 
-    fn write_edges(&self, base: &str, knows: &RecordBatch) -> Result<()> {
-        EdgeWriter::new(self.edge_info.clone(), location(base)?, LIST)
+    fn write_edges(&self, base: &Location, knows: &RecordBatch) -> Result<()> {
+        EdgeWriter::new(self.edge_info.clone(), base.clone(), LIST)
             .write_table(knows, self.graph.vertices as u64)?;
         Ok(())
     }
@@ -290,7 +289,7 @@ impl Bench {
     }
 
     fn count_once(&self) -> Result<bool> {
-        let vertices = VertexReader::open(self.vertex_info.clone(), location(&self.data)?)?;
+        let vertices = VertexReader::open(self.vertex_info.clone(), self.data.clone())?;
         let edges = self.edges(&self.data)?;
         let mut total = 0;
         for part in 0..edges.vertex_chunk_count(&LIST) {
@@ -301,20 +300,9 @@ impl Bench {
     }
 
     /// A new place for one written dataset.
-    fn place(&self) -> String {
-        format!(
-            "{}/run{}/",
-            self.out.trim_end_matches('/'),
-            self.next.fetch_add(1, Relaxed)
-        )
-    }
-}
-
-fn location(base: &str) -> Result<graphar::Location> {
-    if base.contains("://") {
-        Ok(graphar::storage::ChunkStore::from_url(base)?.into())
-    } else {
-        Ok(graphar::IntoLocation::into_location(base))
+    fn place(&self) -> Result<Location> {
+        let run = self.next.fetch_add(1, Relaxed);
+        Ok(self.out.join(&format!("run{run}"))?)
     }
 }
 
@@ -379,13 +367,16 @@ fn main() -> Result<()> {
         edges: 10 * vertices,
     };
     let yml = setting("GRAPH", "/graph".to_string());
+    let data = setting("DATA", "/data/reference/".to_string());
+    let out = setting("OUT", "/data/rust/".to_string());
+    let on_disk = !out.contains("://");
     let bench = Bench {
         expected: graph.expected(),
         graph,
         vertex_info: VertexInfo::load(format!("{yml}/person.vertex.yml"))?,
         edge_info: EdgeInfo::load(format!("{yml}/person_knows_person.edge.yml"))?,
-        data: setting("DATA", "/data/reference/".to_string()),
-        out: setting("OUT", "/data/rust/".to_string()),
+        data: Location::from_path_or_url(data.split(',').next().unwrap_or(&data))?,
+        out: Location::from_path_or_url(&out)?,
         next: AtomicU64::new(0),
     };
     if op == "generate" {
@@ -395,7 +386,8 @@ fn main() -> Result<()> {
     }
     if op == "check" {
         // one dataset, or more with a comma between them
-        for data in bench.data.split(',') {
+        for data in data.split(',') {
+            let data = &Location::from_path_or_url(data)?;
             for (what, right) in [
                 ("vertices", bench.vertices_right(data)),
                 ("edges", bench.edges_right(data)),
@@ -428,15 +420,15 @@ fn main() -> Result<()> {
             ("neighbors", _) => bench.neighbors(),
             ("count", _) => bench.count(),
             (_, Some(table)) => {
-                let (place, vertices) = (bench.place(), op == "write_vertices");
+                let (place, vertices) = (bench.place()?, op == "write_vertices");
                 if vertices {
                     bench.write_vertices(&place, table)?;
                 } else {
                     bench.write_edges(&place, table)?;
                 }
-                let folder = !place.contains("://");
-                if folder {
-                    sync(Path::new(&place))?;
+                let folder = on_disk.then(|| PathBuf::from(place.name("")));
+                if let Some(folder) = &folder {
+                    sync(folder)?;
                 }
                 let bench = &bench;
                 Ok(Box::new(move || {
@@ -444,8 +436,8 @@ fn main() -> Result<()> {
                         true => bench.vertices_right(&place)?,
                         false => bench.edges_right(&place)?,
                     };
-                    if folder {
-                        fs::remove_dir_all(&place)?;
+                    if let Some(folder) = &folder {
+                        fs::remove_dir_all(folder)?;
                     }
                     Ok(right)
                 }))

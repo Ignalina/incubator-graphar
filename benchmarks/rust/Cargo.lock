@@ -408,6 +408,12 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "87a0cf66fd1eb2fb7b822cb78370d82303750809bc6ba855f3f58e517d3238db"
 
 [[package]]
+name = "bytemuck"
+version = "1.25.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "95832e849adfb21180ccb6826a99da14e5d266ae5c2e668e1602cf234f153797"
+
+[[package]]
 name = "bytes"
 version = "1.12.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -927,20 +933,24 @@ dependencies = [
 
 [[package]]
 name = "graphar"
-version = "0.8.0"
+version = "0.9.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f0c34f80c60d2110063478c0a5d5cde82baa8e9433296d2d87918390f98ae345"
+checksum = "42c3c732ef53859c9ecba5cce3b730b0e33f0c7242677c1d5b3410ab1209d398"
 dependencies = [
  "arrow",
  "arrow-array",
  "arrow-csv",
  "arrow-schema",
+ "async-trait",
  "bytes",
  "futures-util",
+ "hdfs-native",
  "hdfs-native-object-store",
  "object_store",
  "parquet",
+ "parquetrotaryengine",
  "regex",
+ "rotaryengine",
  "serde",
  "serde_json",
  "serde_yaml",
@@ -1577,6 +1587,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4566d79b1fa17cb1520b5ec00f8d8865b2121b8e2e27a6ebbac504f45d86eb36"
 
 [[package]]
+name = "memmap2"
+version = "0.9.12"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "6b0ca1155a9ecc25aa12e8313a119f32edf0255fea2f44839c4ac0a12b2ac157"
+dependencies = [
+ "libc",
+]
+
+[[package]]
 name = "mio"
 version = "1.2.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1760,6 +1779,27 @@ dependencies = [
  "snap",
  "twox-hash",
  "zstd",
+]
+
+[[package]]
+name = "parquetrotaryengine"
+version = "0.1.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "1df92a69dd0ce9b1ef0d20726ac34e81c78774f12b4cf04c95d325250a045c25"
+dependencies = [
+ "arrow-array",
+ "arrow-buffer",
+ "arrow-schema",
+ "arrow-select",
+ "bytemuck",
+ "bytes",
+ "futures-util",
+ "memmap2",
+ "object_store",
+ "parquet",
+ "rotaryengine",
+ "thiserror",
+ "tokio",
 ]
 
 [[package]]
@@ -2018,6 +2058,17 @@ dependencies = [
  "libc",
  "untrusted",
  "windows-sys 0.52.0",
+]
+
+[[package]]
+name = "rotaryengine"
+version = "0.2.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b15cc398ac57b43df41a1bcc262a5fbae1091a7d3b07601d895f198e1ea06368"
+dependencies = [
+ "anyhow",
+ "bytes",
+ "futures",
 ]
 
 [[package]]
