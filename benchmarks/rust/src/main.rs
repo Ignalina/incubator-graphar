@@ -21,7 +21,7 @@ use std::error::Error;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
+use std::sync::atomic::{AtomicI64, AtomicU64, Ordering::Relaxed};
 use std::time::Instant;
 
 use arrow_array::cast::AsArray;
@@ -193,17 +193,18 @@ impl Bench {
     }
 
     fn read_edges(&self, base: &Location) -> Result<(i64, i64)> {
-        let reader = self.edges(base)?;
-        let (mut count, mut sum) = (0, 0i64);
-        for batch in reader.select_all(&LIST, &["since"], None)? {
-            let [src, dst, since] =
-                [0, 1, 2].map(|c| batch.column(c).as_primitive::<Int64Type>().values());
-            for ((&s, &d), &e) in src.iter().zip(dst).zip(since) {
-                sum = sum.wrapping_add(edge_term(s, d, e));
-            }
-            count += batch.num_rows() as i64;
-        }
-        Ok((count, sum))
+        let (count, sum) = (AtomicI64::new(0), AtomicI64::new(0));
+        self.edges(base)?
+            .for_each_batch(&LIST, &["since"], None, |_, edges| {
+                let [src, dst, since] =
+                    [0, 1, 2].map(|c| edges.column(c).as_primitive::<Int64Type>().values());
+                let terms = src.iter().zip(dst).zip(since);
+                let terms = terms.map(|((&s, &d), &e)| edge_term(s, d, e));
+                sum.fetch_add(terms.fold(0, i64::wrapping_add), Relaxed);
+                count.fetch_add(edges.num_rows() as i64, Relaxed);
+                Ok(())
+            })?;
+        Ok((count.into_inner(), sum.into_inner()))
     }
 
     fn vertex_sum(&self, base: &Location) -> Result<(i64, i64)> {

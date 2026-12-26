@@ -444,7 +444,9 @@ public final class Bench {
         for (Thread reader : readers) {
             reader.join();
         }
-        for (String line : Files.readAllLines(Path.of("/proc/self/status"))) {
+        // only on Linux
+        Path status = Path.of("/proc/self/status");
+        for (String line : Files.exists(status) ? Files.readAllLines(status) : List.<String>of()) {
             if (line.startsWith("VmHWM:")) {
                 System.out.println("peak_kb," + line.replaceAll("\\D", ""));
             }
