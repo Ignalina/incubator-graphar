@@ -956,9 +956,9 @@ dependencies = [
 
 [[package]]
 name = "graphar"
-version = "0.10.0"
+version = "0.10.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "977caf0a70365ad3cc130c16f8927214e9803809e0c9f6965b3a9d5899c86172"
+checksum = "e8b1e729534ed4d0a38900b72fb96ddbb6f8dca7db85ebf9f9abe7132c4d9019"
 dependencies = [
  "arrow",
  "arrow-array",
@@ -1809,9 +1809,9 @@ dependencies = [
 
 [[package]]
 name = "parquetrotaryengine"
-version = "0.1.3"
+version = "0.1.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6cdb29d8a19d1e2665c30ad30e0ff9aaf9e5b15c144f7d781129e56c09453ab4"
+checksum = "6b762fd158ae4553110bd58c0b878ded54e054748521e80e0e6f757f2bf1b3f5"
 dependencies = [
  "arrow-array",
  "arrow-buffer",

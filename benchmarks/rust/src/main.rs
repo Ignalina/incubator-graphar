@@ -19,7 +19,7 @@
 
 use std::error::Error;
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicI64, AtomicU64, Ordering::Relaxed};
 use std::time::Instant;
@@ -303,19 +303,6 @@ impl Bench {
     }
 }
 
-/// On a folder a write is done when the files are on the disk.
-fn sync(path: &Path) -> Result<()> {
-    if path.is_dir() {
-        for entry in fs::read_dir(path)? {
-            sync(&entry?.path())?;
-        }
-    }
-    if path.exists() {
-        fs::File::open(path)?.sync_all()?;
-    }
-    Ok(())
-}
-
 // --------------------------------------------------------------- the measuring
 
 /// Runs `op` again and again for the warm-up and the measured time, the checks not counted.
@@ -373,7 +360,8 @@ fn main() -> Result<()> {
         vertex_info: VertexInfo::load(format!("{yml}/person.vertex.yml"))?,
         edge_info: EdgeInfo::load(format!("{yml}/person_knows_person.edge.yml"))?,
         data: Location::from_path_or_url(data.split(',').next().unwrap_or(&data))?,
-        out: Location::from_path_or_url(&out)?,
+        // on a folder a write is done when the files are on the disk
+        out: Location::from_path_or_url(&out)?.durable(),
         next: AtomicU64::new(0),
     };
     if op == "generate" {
@@ -424,9 +412,6 @@ fn main() -> Result<()> {
                     bench.write_edges(&place, table)?;
                 }
                 let folder = on_disk.then(|| PathBuf::from(place.name("")));
-                if let Some(folder) = &folder {
-                    sync(folder)?;
-                }
                 let bench = &bench;
                 Ok(Box::new(move || {
                     let right = match vertices {
