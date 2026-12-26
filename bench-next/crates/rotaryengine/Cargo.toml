@@ -1,0 +1,24 @@
+[package]
+name    = "rotaryengine"
+readme = "README.md"
+version = "0.2.4"
+edition = "2024"
+rust-version = "1.98"
+description = "The shared no-barrier worker-pool engine — generic streaming gatling (split → N decode → in-order collect → sink), its fork-join sibling, async-I/O variant, and the zero-allocation chunk-revolver slot pool. Leaf crate: depends on no codec, so every codec + the znippy-zoomies root can share the ONE engine without a dependency cycle."
+repository = "https://git.gunnar.rs/nordisk/znippy-zoomies"
+license = "MIT"
+
+[lib]
+name = "gatling"
+
+[features]
+testmatrix = ["dep:nornir-testmatrix", "nornir-testmatrix/testmatrix"]
+
+[dependencies]
+anyhow  = "1"
+bytes   = "1"
+futures = "0.3"
+nornir-testmatrix = { version = "0.2", default-features = false, optional = true }
+
+[dev-dependencies]
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "time"] }
