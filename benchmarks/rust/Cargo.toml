@@ -25,7 +25,11 @@ publish = false
 [dependencies]
 arrow-array = "60.2"
 arrow-schema = "60.2"
-graphar = { version = "0.10.1", features = ["hdfs"] }
+graphar = { version = "0.10.2", features = ["hdfs"] }
 
 [profile.release]
 lto = "thin"
+
+# only in this branch: the crate as it goes to crates.io
+[patch.crates-io]
+graphar = { path = "graphar-0.10.2" }

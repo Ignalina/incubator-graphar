@@ -38,7 +38,7 @@ The tables are in `results/table.md`, what each language measured is in
 | `--seconds`, `--warmup` | `10`, `3` | measured time and the time before it |
 | `--repeats` | `3` | every repeat is a new container |
 | `--readers` | `1` | threads that run the operation at the same time |
-| `--memory` | `4096` | MiB for a language; with too little the table says "out of memory" |
+| `--memory` | `8192` | MiB for a language; with too little the table says "out of memory". Spark needs more than 4096 for the edges of SF 1 |
 | `--cpus`, `--store-cpus` | half each | cores of the language, cores of the store |
 | `--languages`, `--operations` | all | `--languages "cpp rust"` |
 | `--build` | `yes` | `no` takes the images that are there |
@@ -127,5 +127,7 @@ the language are the same for all stores. `rclone` puts the files there.
   graph gets a lower MB/s, so compare writes by vertices and edges.
 - A small graph is many small files with few rows. There the time of a write is mostly
   `fsync`, or the store.
+- HDFS is slow right after its start. So every repeat begins with another language: take
+  three repeats or more.
 - A JVM gets 3/4 of the memory as heap. It is still getting faster in the first seconds, so
   give it a longer `--warmup` for numbers you want to show.
