@@ -20,6 +20,7 @@
 import java.nio.channels.FileChannel
 import java.nio.file.{Files, Path, Paths, StandardOpenOption}
 import java.util.Comparator
+import java.util.concurrent.{Callable, Executors}
 import java.util.concurrent.atomic.{AtomicBoolean, AtomicLong}
 
 import scala.collection.JavaConverters._
@@ -196,11 +197,24 @@ object Bench {
     }
   }
 
-  /** On a folder a write is done when the files are on the disk. */
-  private def sync(folder: Path): Unit = walk(folder).foreach { path =>
-    val file = FileChannel.open(path, StandardOpenOption.READ)
-    try file.force(true)
-    finally file.close()
+  /**
+   * On a folder a write is done when the files are on the disk: 32 at the same
+   * time, as the disk is quicker then.
+   */
+  private def sync(folder: Path): Unit = {
+    val threads = Executors.newFixedThreadPool(32)
+    try {
+      val all = walk(folder).map { path =>
+        threads.submit(new Callable[Unit] {
+          def call(): Unit = {
+            val file = FileChannel.open(path, StandardOpenOption.READ)
+            try file.force(true)
+            finally file.close()
+          }
+        })
+      }
+      all.foreach(_.get())
+    } finally threads.shutdown()
   }
 
   private def walk(folder: Path): Seq[Path] = {

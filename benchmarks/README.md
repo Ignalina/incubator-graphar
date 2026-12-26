@@ -87,8 +87,9 @@ an operation the table says "not supported".
 - **Every run checks its answer**, outside the measured time. A wrong answer is
   shown as WRONG, without a speed, and `run.sh` ends with an error. It does that too
   when something fails, if it is not a known issue with its number in the table.
-- On the disk a write is done after `fsync` of all files, on S3 and HDFS when the
-  store has said yes to all of them.
+- On the disk a write is done after `fsync` of all files, 32 at the same time: the Rust
+  library does that itself while it writes, for the others the benchmark does it after
+  the write. On S3 and HDFS a write is done when the store has said yes to all files.
 - Every operation and repeat has its own container, so the peak memory is of that
   operation. The start (container, and JVM and Spark session) is shown apart.
 - Before that every language writes the graph, and every language reads what all

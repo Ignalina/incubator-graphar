@@ -31,6 +31,7 @@
 #include <filesystem>
 #include <fstream>
 #include <functional>
+#include <future>
 #include <iostream>
 #include <memory>
 #include <stdexcept>
@@ -431,10 +432,20 @@ static void sync_file(const fs::path& path) {
     throw std::runtime_error("cannot sync " + path.string());
   close(fd);
 }
+// 32 at the same time, as the disk is quicker then.
 static void sync_all(const fs::path& path) {
+  std::vector<fs::path> all{path};
   for (auto& entry : fs::recursive_directory_iterator(path))
-    sync_file(entry.path());
-  sync_file(path);
+    all.push_back(entry.path());
+  std::atomic<size_t> next{0};
+  std::vector<std::future<void>> threads;
+  for (int t = 0; t < 32; ++t)
+    threads.push_back(std::async(std::launch::async, [&] {
+      for (size_t i; (i = next++) < all.size();)
+        sync_file(all[i]);
+    }));
+  for (auto& t : threads)
+    t.get();
 }
 
 // --------------------------------------------------------------- the measuring

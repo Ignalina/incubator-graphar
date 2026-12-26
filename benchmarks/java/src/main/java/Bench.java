@@ -24,12 +24,17 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.stream.Collectors;
@@ -290,7 +295,7 @@ public final class Bench {
         return () -> right;
     }
 
-    private Check write() throws IOException {
+    private Check write() throws Exception {
         String place = out + "run" + next.getAndIncrement() + "/";
         boolean folder = !place.contains("://");
         writeEdges(place);
@@ -306,12 +311,29 @@ public final class Bench {
         };
     }
 
-    /** On a folder a write is done when the files are on the disk. */
-    private static void sync(Path folder) throws IOException {
-        for (Path path : walk(folder)) {
-            try (FileChannel file = FileChannel.open(path, StandardOpenOption.READ)) {
-                file.force(true);
+    /**
+     * On a folder a write is done when the files are on the disk: 32 at the same time, as the disk
+     * is quicker then.
+     */
+    private static void sync(Path folder) throws Exception {
+        ExecutorService threads = Executors.newFixedThreadPool(32);
+        try {
+            List<Callable<Void>> all = new ArrayList<>();
+            for (Path path : walk(folder)) {
+                all.add(
+                        () -> {
+                            try (FileChannel file =
+                                    FileChannel.open(path, StandardOpenOption.READ)) {
+                                file.force(true);
+                            }
+                            return null;
+                        });
             }
+            for (Future<Void> file : threads.invokeAll(all)) {
+                file.get();
+            }
+        } finally {
+            threads.shutdown();
         }
     }
 
