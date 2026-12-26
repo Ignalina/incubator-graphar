@@ -946,6 +946,8 @@ dependencies = [
 [[package]]
 name = "graphar"
 version = "0.10.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "25281daacc748d4d400b732263ab4fcbe451ad1043c92f891155b61d43bdbca8"
 dependencies = [
  "arrow",
  "arrow-array",

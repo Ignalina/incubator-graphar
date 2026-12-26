@@ -29,7 +29,3 @@ graphar = { version = "0.10.2", features = ["hdfs"] }
 
 [profile.release]
 lto = "thin"
-
-# only in this branch: the crate as it goes to crates.io
-[patch.crates-io]
-graphar = { path = "graphar-0.10.2" }
