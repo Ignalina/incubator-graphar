@@ -261,22 +261,18 @@ impl Bench {
     }
 
     fn neighbors(&self) -> Result<Check<'_>> {
-        let first = self.next.fetch_add(1, Relaxed) as i64 * BATCH % POOL;
+        let first = (self.next.fetch_add(1, Relaxed) as i64 * BATCH % POOL) as usize;
+        let pool = first..first + BATCH as usize;
         let v = self.graph.vertices as u64;
-        let reader = self.edges(&self.data)?;
-        let mut found = Vec::with_capacity(BATCH as usize);
-        for i in first..first + BATCH {
-            found.push(reader.neighbors(&LIST, scatter(i as u64 * (v / POOL as u64), v) as u64)?);
-        }
+        let wanted = pool.clone();
+        let wanted = wanted.map(|i| scatter(i as u64 * (v / POOL as u64), v) as u64);
+        let wanted: Vec<u64> = wanted.collect();
+        let (offsets, found) = self.edges(&self.data)?.neighbors_of(&LIST, &wanted)?;
         Ok(Box::new(move || {
-            let found = found
-                .iter()
-                .map(|n| (n.len() as i64, n.iter().sum::<i64>()));
-            Ok(
-                found.eq(self.expected.pool[first as usize..(first + BATCH) as usize]
-                    .iter()
-                    .copied()),
-            )
+            let lists = offsets.windows(2);
+            let lists = lists.map(|at| &found[at[0] as usize..at[1] as usize]);
+            let lists = lists.map(|n| (n.len() as i64, n.iter().sum::<i64>()));
+            Ok(lists.eq(self.expected.pool[pool].iter().copied()))
         }))
     }
 
@@ -291,7 +287,7 @@ impl Bench {
 
     fn count_once(&self) -> Result<bool> {
         let vertices = VertexReader::open(self.vertex_info.clone(), self.data.clone())?;
-        let edges = self.edges(&self.data)?;
+        let edges = self.edges(&self.data)?.ask_edge_counts(&LIST)?;
         let mut total = 0;
         for part in 0..edges.vertex_chunk_count(&LIST) {
             total += edges.edge_count(&LIST, part)?.unwrap_or(0);
