@@ -1798,9 +1798,9 @@ dependencies = [
 
 [[package]]
 name = "parquetrotaryengine"
-version = "0.1.4"
+version = "0.1.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6b762fd158ae4553110bd58c0b878ded54e054748521e80e0e6f757f2bf1b3f5"
+checksum = "db7129e9852829ef1b883d7bc52ddcb6a45f293c8272d840a4d5c15a6a56b854"
 dependencies = [
  "arrow-array",
  "arrow-buffer",
@@ -2080,9 +2080,9 @@ dependencies = [
 
 [[package]]
 name = "rotaryengine"
-version = "0.2.4"
+version = "0.2.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3ba3b495d67238da265ad1c868e59dd85c1592deecd3acedaebe5e152ec4102c"
+checksum = "80a888cb500f2ff3a38a7a86c9dcb3d047d743a09193e6632fd43ed93df92963"
 dependencies = [
  "anyhow",
  "bytes",
