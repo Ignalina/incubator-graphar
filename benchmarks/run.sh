@@ -30,7 +30,7 @@ warmup=3                            # seconds, not in the numbers
 seconds=10                          # seconds that are measured
 repeats=3
 readers=1                           # threads that run the operation at once
-memory=4096                         # MiB for the container of a language
+memory=8192                         # MiB for the container of a language
 half=$(($(nproc) / 2))
 cpus=0-$((half > 1 ? half - 1 : 0))               # cores of a language
 store_cpus=$half-$(($(nproc) - 1))  # cores of the store, never shared
@@ -195,6 +195,10 @@ for where in $store; do
         case $operation in write*) remove "tmp-$language" ;; esac
       done
     done
+    # The next repeat begins with the next language: the first one meets a store
+    # that has just been started and is still slow.
+    read -r first others <<< "$languages"
+    languages="$others $first"
   done
   rm "$out/last.txt"
   stop_store

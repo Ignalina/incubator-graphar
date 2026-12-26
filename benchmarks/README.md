@@ -38,7 +38,7 @@ The tables are in `results/table.md`, what each language measured is in
 | `--seconds`, `--warmup` | `10`, `3` | measured time and the time before it |
 | `--repeats` | `3` | every repeat is a new container |
 | `--readers` | `1` | threads that run the operation at the same time |
-| `--memory` | `4096` | MiB for a language; with too little the table says "out of memory" |
+| `--memory` | `8192` | MiB for a language; with too little the table says "out of memory". Spark needs more than 4096 for the edges of SF 1 |
 | `--cpus`, `--store-cpus` | half each | cores of the language, cores of the store |
 | `--languages`, `--operations` | all | `--languages "cpp rust"` |
 | `--build` | `yes` | `no` takes the images that are there |
@@ -87,8 +87,9 @@ an operation the table says "not supported".
 - **Every run checks its answer**, outside the measured time. A wrong answer is
   shown as WRONG, without a speed, and `run.sh` ends with an error. It does that too
   when something fails, if it is not a known issue with its number in the table.
-- On the disk a write is done after `fsync` of all files, on S3 and HDFS when the
-  store has said yes to all of them.
+- On the disk a write is done after `fsync` of all files, 32 at the same time: the Rust
+  library does that itself while it writes, for the others the benchmark does it after
+  the write. On S3 and HDFS a write is done when the store has said yes to all files.
 - Every operation and repeat has its own container, so the peak memory is of that
   operation. The start (container, and JVM and Spark session) is shown apart.
 - Before that every language writes the graph, and every language reads what all
@@ -113,9 +114,11 @@ the language are the same for all stores. `rclone` puts the files there.
   that is part of the time. The other libraries do it themselves.
 - Rust has one call for the CSR. For C++ and Java the benchmark puts it together
   from what the readers give.
-- Some libraries use more cores by themselves: Spark all it gets, Rust a thread for
-  each core when it builds the CSR. `--cpus 0` gives every language one core and shows
-  the difference.
+- Java and Rust have one call for the neighbors of many vertices. C++ is asked for one
+  vertex after the other.
+- Some libraries use more cores by themselves: Spark all it gets, Rust all of them for
+  whole tables and for the neighbors of many vertices. `--cpus 0` gives every language
+  one core and shows the difference.
 - The input of a write is in memory in the form the library takes: Arrow for C++
   and Rust, an iterator of records for Java, a cached RDD for Spark.
 - Spark is made for many machines. On one machine and a small graph most of the time
@@ -124,5 +127,7 @@ the language are the same for all stores. `rclone` puts the files there.
   graph gets a lower MB/s, so compare writes by vertices and edges.
 - A small graph is many small files with few rows. There the time of a write is mostly
   `fsync`, or the store.
+- HDFS is slow right after its start. So every repeat begins with another language: take
+  three repeats or more.
 - A JVM gets 3/4 of the memory as heap. It is still getting faster in the first seconds, so
   give it a longer `--warmup` for numbers you want to show.

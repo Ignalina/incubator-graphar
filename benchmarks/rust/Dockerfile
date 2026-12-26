@@ -17,7 +17,7 @@
 
 # Build from the root of the repository:
 #   docker build -f benchmarks/rust/Dockerfile -t graphar-bench-rust .
-FROM rust:1.96-bookworm AS build
+FROM rust:1.98-bookworm AS build
 COPY benchmarks/rust /bench
 WORKDIR /bench
 RUN cargo build --release --locked
